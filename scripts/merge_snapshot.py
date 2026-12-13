@@ -24,9 +24,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 CN_TZ = timezone(timedelta(hours=8))
-NAME_RE = re.compile(r"fanqie_(female|male)_(read|new|peak|completed)_ranks_(\d{8})\.json$")
+NAME_RE = re.compile(r"fanqie_(female|male|short)_(read|new|peak|completed)_ranks_(\d{8})\.json$")
 
-CHANNEL = {"female": "女频", "male": "男频"}
+CHANNEL = {"female": "女频", "male": "男频", "short": "短篇"}
 BOARD = {"read": "阅读榜", "new": "新书榜", "peak": "巅峰榜", "completed": "完结池"}
 BOARD_ORDER = {"新书榜": 0, "飙升榜": 1, "阅读榜": 2, "巅峰榜": 3, "完结池": 4}
 
