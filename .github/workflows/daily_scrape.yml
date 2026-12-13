@@ -27,17 +27,19 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: 安装番茄雷达采集器
+      # fanqie-radar 只用于它的字体解码（decode_text）；抓取逻辑用仓库自带脚本，
+      # 因为上游解析 `undefined` 会失败，男频新书榜永远抓不到。
+      - name: 安装字体解码依赖（失败不影响抓取）
+        continue-on-error: true
         run: |
           python -m pip install --upgrade pip
           pip install "git+https://github.com/WindXRan/fanqie-radar.git"
 
-      - name: 抓取公开榜单（女频/男频 × 新书榜/阅读榜）
+      - name: 抓取公开榜单（男频/女频 × 新书榜/阅读榜）
         run: |
           mkdir -p data
-          fanqie-radar-scrape --data data --sleep 1 || \
-          python -m fanqie_index.scraper --data data --sleep 1 || \
-          echo "::warning::采集器本次没有抓到数据（多为海外 IP 被风控），将沿用上一版快照"
+          python scripts/scrape_fanqie.py --data data --limit 20 --sleep 1 || \
+          echo "::warning::本次抓取失败（多为海外 IP 被风控），将沿用上一版快照"
 
       - name: 合并四榜为 today.json（旧快照自动转为 yesterday.json）
         run: python scripts/merge_snapshot.py --data data
