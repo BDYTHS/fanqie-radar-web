@@ -1,0 +1,55 @@
+name: 每日自动扫榜更新
+
+# 北京时间每天 08:30 自动抓取番茄公开榜单，合并成 data/today.json 并提交回仓库
+# UTC 00:30 = 北京时间 08:30（GitHub 的 cron 只认 UTC，不要改成 08:30）
+on:
+  schedule:
+    - cron: '30 0 * * *'
+  workflow_dispatch: # 允许在网页 Actions 页面手动点一下立刻跑
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-scrape
+  cancel-in-progress: false
+
+jobs:
+  scrape-and-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: 拉取仓库代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Python 环境
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 安装番茄雷达采集器
+        run: |
+          python -m pip install --upgrade pip
+          pip install "git+https://github.com/WindXRan/fanqie-radar.git"
+
+      - name: 抓取公开榜单（女频/男频 × 新书榜/阅读榜）
+        run: |
+          mkdir -p data
+          fanqie-radar-scrape --data data --sleep 1 || \
+          python -m fanqie_index.scraper --data data --sleep 1 || \
+          echo "::warning::采集器本次没有抓到数据（多为海外 IP 被风控），将沿用上一版快照"
+
+      - name: 合并四榜为 today.json（旧快照自动转为 yesterday.json）
+        run: python scripts/merge_snapshot.py --data data
+
+      - name: 自动提交最新数据回仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data
+          if git diff --staged --quiet; then
+            echo "数据没有变化，本次不提交"
+          else
+            git commit -m "chore: 自动更新今日番茄扫榜快照 $(TZ=Asia/Shanghai date +%Y-%m-%d)"
+            git push
+          fi
